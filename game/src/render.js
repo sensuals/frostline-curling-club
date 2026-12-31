@@ -153,14 +153,16 @@ function line(ctx, x1, y1, x2, y2) {
 export function drawBrushTrail(ctx, trail, now) {
   for (const mark of trail) {
     const age = (now - mark.born) / 1000;
-    const alpha = Math.max(0, 0.34 - age * 0.06);
+    const alpha = Math.max(0, 0.42 - age * 0.07);
     if (alpha <= 0) continue;
-    ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
-    ctx.lineWidth = 11;
+    // Band along the direction of travel (dx,dy is the perpendicular).
+    const tx = -mark.dy, ty = mark.dx;
+    ctx.strokeStyle = `rgba(96,156,205,${alpha + 0.1})`;
+    ctx.lineWidth = 17;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(mark.x - mark.dx * 13, mark.y - mark.dy * 13);
-    ctx.lineTo(mark.x + mark.dx * 13, mark.y + mark.dy * 13);
+    ctx.moveTo(mark.x - tx * 12, mark.y - ty * 12);
+    ctx.lineTo(mark.x + tx * 12, mark.y + ty * 12);
     ctx.stroke();
     ctx.strokeStyle = `rgba(140,190,225,${alpha * 0.45})`;
     ctx.lineWidth = 1.4;
@@ -513,3 +515,147 @@ export function drawShotClock(ctx, state) {
 }
 
 export { distanceToButton };
+
+// Spectators along both boards, flags up for the home rink.
+export function drawCrowd(ctx, time) {
+  const colours = ['#ff8b99', '#5fe3ec', '#ffd166', '#c39bff', '#7fd0a8', '#f4f9fc'];
+  let seed = 987654;
+  const rand = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  for (let i = 0; i < 110; i++) {
+    const x = 24 + rand() * (STAGE.width - 48);
+    const top = i % 2 === 0;
+    const y = top ? 58 + rand() * 4 : 426 + rand() * 4;
+    const bob = Math.sin(time / 300 + i * 1.7) * 1.1;
+    ctx.fillStyle = colours[i % colours.length];
+    ctx.beginPath(); ctx.arc(x, y + bob, 3.1, 0, Math.PI * 2); ctx.fill();
+    if (i % 17 === 0) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+      ctx.lineWidth = 1.2;
+      line(ctx, x, y + bob, x, y + bob - 11);
+      ctx.fillStyle = i % 34 === 0 ? '#c6283c' : '#0e7c86';
+      ctx.beginPath();
+      ctx.moveTo(x, y + bob - 11);
+      ctx.lineTo(x + 9, y + bob - 8.4);
+      ctx.lineTo(x, y + bob - 5.8);
+      ctx.fill();
+    }
+  }
+}
+
+// Broadcast zoom: the house magnified in the corner so every stone
+// around the button can be read while the full sheet stays in view.
+export function drawHouseZoom(ctx, stones, countingIds) {
+  const x = 34, y = 262, w = 196, h = 154;
+  ctx.fillStyle = 'rgba(7,19,36,0.92)';
+  roundRect(ctx, x, y, w, h, 12); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,183,3,0.75)'; ctx.lineWidth = 2; ctx.stroke();
+  label(ctx, 'HOUSE ZOOM', x + w / 2, y + 13, 10, '#ffd166', 'center', 900);
+  const cx = x + w / 2, cy = y + 88, scale = 0.56;
+  const ringColours = ['#2b6cb0', '#f4f9fc', '#c6283c', '#f7f7f2'];
+  SHEET.rings.forEach((ring, i) => {
+    ctx.fillStyle = ringColours[i];
+    ctx.beginPath(); ctx.arc(cx, cy, ring.radius * scale, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.strokeStyle = 'rgba(20,50,80,0.4)'; ctx.lineWidth = 1;
+  line(ctx, cx - 76, cy, cx + 76, cy);
+  line(ctx, cx, cy - 68, cx, cy + 68);
+  for (const stone of stones) {
+    if (stone.out) continue;
+    const dx = (stone.x - SHEET.teeX) * scale;
+    const dy = (stone.y - SHEET.centreY) * scale;
+    if (Math.abs(dx) > 84 || Math.abs(dy) > 66) continue;
+    drawStone(ctx, { ...stone, x: cx + dx, y: cy + dy }, {
+      counting: countingIds ? countingIds.get(stone.id) : undefined,
+    });
+  }
+}
+
+// The measure: umpire's line from the button to the closest stones,
+// distances called out when an end is too close to eyeball.
+export function drawMeasure(ctx, ranked) {
+  if (!ranked || ranked.length < 2) return;
+  const [first, second] = ranked;
+  for (const [stone, tag, dy] of [[first, 'SHOT', -24], [second, '2ND', 24]]) {
+    ctx.strokeStyle = '#ffb703';
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([5, 4]);
+    line(ctx, SHEET.teeX, SHEET.centreY, stone.x, stone.y);
+    ctx.setLineDash([]);
+    const dist = Math.round(Math.hypot(stone.x - SHEET.teeX, stone.y - SHEET.centreY));
+    const mx = (SHEET.teeX + stone.x) / 2, my = (SHEET.centreY + stone.y) / 2 + dy;
+    ctx.fillStyle = 'rgba(8,22,40,0.9)';
+    roundRect(ctx, mx - 34, my - 10, 68, 20, 6); ctx.fill();
+    label(ctx, `${tag} ${dist}`, mx, my + 0.5, 10, '#ffd166', 'center', 900);
+  }
+  ctx.fillStyle = '#ffb703';
+  ctx.beginPath(); ctx.arc(SHEET.teeX, SHEET.centreY, 4.5, 0, Math.PI * 2); ctx.fill();
+}
+
+// Tour standings card: the ladder, who is beaten, who is next,
+// and where the challenger stands on points.
+export function drawTourStandings(ctx, rows, rival) {
+  const x = 34, y = 76, w = 238, h = 168;
+  ctx.fillStyle = 'rgba(7,19,36,0.93)';
+  roundRect(ctx, x, y, w, h, 12); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,183,3,0.75)'; ctx.lineWidth = 2; ctx.stroke();
+  label(ctx, 'FROSTLINE TOUR — ROAD TO THE TROPHY', x + w / 2, y + 15, 10.5, '#ffd166', 'center', 900);
+  rows.slice(0, 7).forEach((row, i) => {
+    const ry = y + 36 + i * 17.5;
+    if (row.you) {
+      ctx.fillStyle = 'rgba(198,40,60,0.35)';
+      roundRect(ctx, x + 7, ry - 8, w - 14, 16, 5); ctx.fill();
+    } else if (row.current) {
+      ctx.fillStyle = 'rgba(14,124,134,0.4)';
+      roundRect(ctx, x + 7, ry - 8, w - 14, 16, 5); ctx.fill();
+    }
+    label(ctx, `${i + 1}. ${row.name}`, x + 13, ry, 10.5,
+      row.beaten ? '#7d99b5' : '#ffffff', 'left', row.you || row.current ? 900 : 700);
+    label(ctx, row.beaten ? 'BEATEN' : row.current ? 'NEXT' : `${row.points} PTS`,
+      x + w - 13, ry, 9.5, row.beaten ? '#7fd0a8' : row.current ? '#5fe3ec' : '#cfe6f5', 'right', 800);
+  });
+  label(ctx, `Next: ${rival.name}, ${rival.title}`,
+    x + w / 2, y + h - 11, 9.5, '#8fb8d8', 'center', 700);
+}
+
+// Broadcast ticker along the bottom of the sheet.
+export function drawCommentaryTicker(ctx, text) {
+  if (!text) return;
+  ctx.font = `700 12px ${FONT}`;
+  const w = Math.min(ctx.measureText(text).width + 86, 820);
+  const x = (STAGE.width - w) / 2, y = 398;
+  ctx.fillStyle = 'rgba(7,19,36,0.88)';
+  roundRect(ctx, x, y, w, 24, 8); ctx.fill();
+  ctx.fillStyle = '#c6283c';
+  roundRect(ctx, x, y, 52, 24, 8); ctx.fill();
+  label(ctx, 'LIVE', x + 26, y + 12.5, 10.5, '#ffffff', 'center', 900);
+  label(ctx, text, x + 62, y + 12.5, 12, '#eaf4fb', 'left', 700);
+}
+
+// Rival skip badge: portrait disc, name, title and ice condition.
+export function drawRivalBadge(ctx, rival, ice) {
+  const x = 548, y = 70, w = 268, h = 54;
+  ctx.fillStyle = 'rgba(7,19,36,0.92)';
+  roundRect(ctx, x, y, w, h, 12); ctx.fill();
+  ctx.strokeStyle = 'rgba(95,227,236,0.7)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = rival.colour;
+  ctx.beginPath(); ctx.arc(x + 27, y + 27, 18, 0, Math.PI * 2); ctx.fill();
+  const initials = rival.name.split(' ').map((s) => s[0]).join('');
+  label(ctx, initials, x + 27, y + 27.5, 14, '#081120', 'center', 900);
+  label(ctx, `${rival.name}`, x + 54, y + 16, 13, '#ffffff', 'left', 900);
+  label(ctx, `${rival.title} · TEAL SKIP`, x + 54, y + 31, 9.5, '#5fe3ec', 'left', 800);
+  label(ctx, `${ice.name} · ${ice.note.split('—')[0].trim()}`, x + 54, y + 46, 9, '#ffd166', 'left', 700);
+}
+
+// Ghost of the last delivery's path, for the replay read.
+export function drawReplayGhost(ctx, path) {
+  if (!path || path.length < 2) return;
+  ctx.strokeStyle = 'rgba(255,183,3,0.55)';
+  ctx.lineWidth = 2.4;
+  ctx.setLineDash([2, 6]);
+  ctx.beginPath();
+  path.forEach((p, i) => { if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); });
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const end = path[path.length - 1];
+  label(ctx, 'REPLAY', end.x, end.y - 26, 9, '#ffb703', 'center', 900);
+}

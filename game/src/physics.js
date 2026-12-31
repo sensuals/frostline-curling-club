@@ -39,11 +39,11 @@ export function stepStones(stones, dt, sweeping, events) {
       continue;
     }
     const swept = sweeping && s === sweeping.stone;
-    const drag = swept ? PHYSICS.sweptFriction : PHYSICS.friction;
+    const drag = (swept ? PHYSICS.sweptFriction : PHYSICS.friction) * PHYSICS.iceFactor;
     const ux = s.vx / speed, uy = s.vy / speed;
     // Curl: perpendicular acceleration, stronger at low speed.
     const curlScale = Math.min(1.6, 300 / Math.max(speed, 90));
-    const curl = s.spin * PHYSICS.curlAccel * curlScale *
+    const curl = s.spin * PHYSICS.curlAccel * PHYSICS.curlFactor * curlScale *
       (swept ? PHYSICS.sweptCurlFactor : 1);
     s.vx += (-uy * curl - ux * drag) * dt;
     s.vy += (ux * curl - uy * drag) * dt;

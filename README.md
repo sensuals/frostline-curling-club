@@ -1,4 +1,4 @@
-# Frostline Curling Club
+# Hurry Hard! Frostline Curling Championship
 
 [![make.fun](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
 [![rank](https://make.fun/badge/best-curling-game-20261228-2125/sensuals/frostline-curling-club/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
@@ -9,9 +9,14 @@ the hammer passing to the team that did not score, and a skip's-eye view
 of the whole sheet from above — house rings, guards, brush trail, and the
 end, hammer and score always on screen.
 
-You skip Crimson against an AI skip that reads the house and searches real
-simulated shots — draws, guards, freezes and takeouts — before calling its
-stone. Or press T for two-player hotseat on one mouse.
+You skip Crimson on the Frostline Tour: eight rival skips between you and
+the club trophy, from Pippa Lark the Corner Guard to Elsa Frostline the
+Founder, each with a style the AI actually plays. The opposing skip reads
+the house and searches real simulated shots — draws, guards, freezes and
+takeouts — before calling its stone. Ice changes character every end
+(fast, true, heavy), a broadcast booth calls every shot, the house zoom
+and the umpire's measure settle close ends, and the last delivery replays
+as a ghost line. Press L for tour standings, or T for two-player hotseat.
 
 ## How to play
 
@@ -52,6 +57,8 @@ Hand the entry in with `node main.ts` (Node 22): it copies `game/` and
 - `game/src/physics.js` — ice drag, curl, granite collisions, projected line
 - `game/src/scoring.js` — end scoring, hammer, match result
 - `game/src/ai.js` — the opposing skip's shot search and position grading
+- `game/src/tournament.js` — the eight rival skips, tour standings, ice conditions
+- `game/src/commentary.js` — broadcast play-by-play for calls, sweeps and measures
 - `game/src/render.js` — sheet, house, stones, sweepers, brush trail, HUD
 - `game/src/audio.js` — synthesised rumble, clack and broom swish (no files)
 - `game/src/main.js` — match flow, input, screenshot scenes

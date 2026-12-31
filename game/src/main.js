@@ -12,7 +12,16 @@ import {
   drawBackdrop, drawSheet, drawBrushTrail, drawStone, drawSweeper,
   drawDeliverer, drawAimPreview, drawIceSpray, drawScoreboard,
   drawControlBar, drawWeightMeter, drawBanner, drawHelpOverlay, drawShotClock,
+  drawCrowd, drawHouseZoom, drawMeasure, drawTourStandings,
+  drawCommentaryTicker, drawRivalBadge, drawReplayGhost,
 } from './render.js';
+import {
+  makeTourState, currentRival, tourStandings, recordTourResult, iceForEnd,
+} from './tournament.js';
+import {
+  commentaryForCall, commentaryForSweep, commentaryForTakeout,
+  commentaryForMeasure, commentaryForLying, commentaryForEnd,
+} from './commentary.js';
 import {
   initAudio, setRumble, setSweepSound, playClack, playRelease,
   playScoreChime, toggleMute, isMuted,
@@ -57,6 +66,12 @@ const state = {
   lastShotSummary: '',
   time: 0,
   preShotSnapshot: null,
+  tour: makeTourState(),
+  ice: iceForEnd(1),
+  commentary: 'Welcome to the Frostline Tour. Marta Voss, the Glacier, awaits.',
+  replayPath: [],
+  sweepCommentaryDone: false,
+  showStandings: false,
 };
 
 function humanTurn() {
@@ -87,6 +102,9 @@ function startMatch() {
 }
 
 function startEnd() {
+  state.ice = iceForEnd(state.end);
+  PHYSICS.iceFactor = state.ice.frictionFactor;
+  PHYSICS.curlFactor = state.ice.curlFactor;
   state.stones = [];
   state.thrown = [0, 0];
   state.turn = 1 - state.hammer;
@@ -96,6 +114,8 @@ function startEnd() {
   state.phase = 'aim';
   state.callText = '';
   state.lastShotSummary = '';
+  state.replayPath = [];
+  state.commentary = `End ${state.end} on ${state.ice.name.toLowerCase()} — ${state.ice.note}.`;
   resetAim();
   maybeScheduleAi();
 }
@@ -124,6 +144,9 @@ function deliverCurrentStone(shot) {
   state.slidingStone = stone;
   state.phase = 'sliding';
   state.sweeping = false;
+  state.sweepCommentaryDone = false;
+  state.replayPath = [{ x: stone.x, y: stone.y }];
+  state.commentary = commentaryForCall(state.preset);
   playRelease();
   announce(`${TEAMS[state.turn].name} delivers.`);
 }
@@ -135,7 +158,7 @@ function playerDeliver() {
 }
 
 function aiDeliver() {
-  const difficulty = DIFFICULTIES[state.difficultyIndex];
+  const difficulty = DIFFICULTIES[Math.max(state.difficultyIndex, currentRival(state.tour).difficulty)];
   const context = {
     hammer: state.hammer,
     stonesLeft: stonesLeft()[state.turn] + stonesLeft()[1 - state.turn],
@@ -170,6 +193,10 @@ function onStoneSettled() {
     state.bannerUntil = state.time + 2400;
   } else if (thrownStone) {
     state.lastShotSummary = describeRestingStone(thrownStone);
+    const lyingNow = lyingShot(state.stones);
+    state.commentary = lyingNow
+      ? commentaryForLying(lyingNow.points, TEAMS[lyingNow.team].name)
+      : 'House empty. First stone in sets the terms.';
   }
 
   const left = stonesLeft();
@@ -220,6 +247,11 @@ function finishEnd() {
     };
   }
   state.bannerUntil = state.time + 3400;
+  state.commentary = result.ranked.length >= 2 &&
+    Math.abs(Math.hypot(result.ranked[0].x - SHEET.teeX, result.ranked[0].y - SHEET.centreY) -
+             Math.hypot(result.ranked[1].x - SHEET.teeX, result.ranked[1].y - SHEET.centreY)) < 26
+    ? commentaryForMeasure()
+    : commentaryForEnd(result, state.hammer);
   announce(state.banner.text);
 }
 
@@ -228,6 +260,8 @@ function advanceAfterEnd() {
   if (winner >= 0) {
     state.matchOver = true;
     state.phase = 'matchOver';
+    if (!state.twoPlayer) state.tour = recordTourResult(state.tour, winner === 0);
+    state.showStandings = true;
     state.banner = {
       text: `${TEAMS[winner].name} WINS ${state.totals[winner]}–${state.totals[1 - winner]}`,
       sub: winner === 0 && !state.twoPlayer
@@ -301,6 +335,7 @@ window.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
   initAudio();
   if (key === 'h') { state.showHelp = !state.showHelp; return; }
+  if (key === 'l') { state.showStandings = !state.showStandings; return; }
   if (key === 'm') { toggleMute(); return; }
   if (key === 'r') { startMatch(); return; }
   if (key === 't') {
@@ -380,17 +415,26 @@ function update(dt) {
         playClack(ev.power);
         burstIce(ev.x, ev.y, 10 + ev.power * 22);
         if (ev.power > 0.45) {
+          state.commentary = commentaryForTakeout();
           state.banner = { text: 'TAKEOUT!', sub: 'Granite on granite — that stone is gone.' };
           state.bannerUntil = state.time + 1100;
         }
       }
     }
     if (state.slidingStone && !state.slidingStone.out) {
+      const rp = state.replayPath[state.replayPath.length - 1];
+      if (!rp || Math.hypot(state.slidingStone.x - rp.x, state.slidingStone.y - rp.y) > 16) {
+        state.replayPath.push({ x: state.slidingStone.x, y: state.slidingStone.y });
+      }
+      if (state.sweeping && !state.sweepCommentaryDone) {
+        state.sweepCommentaryDone = true;
+        state.commentary = commentaryForSweep();
+      }
       setRumble(stoneSpeed(state.slidingStone));
       setSweepSound(state.sweeping, state.sweeping ? 0.8 : 0);
       const lastMark = state.trail[state.trail.length - 1];
       if (state.sweeping && state.slidingStone.x > SHEET.nearHogX &&
-          (!lastMark || Math.hypot(state.slidingStone.x - lastMark.x, state.slidingStone.y - lastMark.y) > 17)) {
+          (!lastMark || Math.hypot(state.slidingStone.x - lastMark.x, state.slidingStone.y - lastMark.y) > 9)) {
         const s = state.slidingStone;
         const speed = Math.max(stoneSpeed(s), 1);
         state.trail.push({
@@ -499,6 +543,16 @@ function draw() {
     }
   }
   drawIceSpray(ctx, state.particles);
+  if (state.phase !== 'sliding') drawReplayGhost(ctx, state.replayPath);
+  if (state.phase === 'endBanner') drawMeasure(ctx, stonesInHouse(state.stones));
+  drawRivalBadge(ctx, currentRival(state.tour), state.ice);
+  if (state.showStandings || shotMode === 'cover') {
+    drawTourStandings(ctx, tourStandings(state.tour), currentRival(state.tour));
+  }
+  if (state.phase === 'aim' || state.phase === 'endBanner') {
+    drawHouseZoom(ctx, state.stones, state.countingIds);
+  }
+  drawCommentaryTicker(ctx, state.commentary);
   drawShotClock(ctx, view);
   drawScoreboard(ctx, view);
   drawControlBar(ctx, view);
@@ -545,7 +599,7 @@ function placeStone(team, x, y, angle = 0) {
 }
 
 function seedBrushTrail(x0, y0, x1, y1) {
-  const steps = 17;
+  const steps = 44;
   for (let i = 0; i < steps; i++) {
     const t = i / steps;
     state.trail.push({
@@ -565,6 +619,8 @@ function setupShotScene(name) {
     [0, 2, 0, null, null, null],
   ];
   state.time = 10000;
+  state.ice = iceForEnd(4);
+  state.tour = makeTourState();
   if (name === 'aim') {
     state.turn = 0;
     state.thrown = [3, 4];
@@ -580,6 +636,7 @@ function setupShotScene(name) {
     state.preset = 'draw';
     seedBrushTrail(560, 262, 838, 240);
     state.banner = null;
+    state.commentary = 'Draw called to the button — Marta lying one, hammer in hand.';
   } else if (name === 'takeout') {
     state.turn = 0;
     state.thrown = [5, 6];
@@ -595,6 +652,7 @@ function setupShotScene(name) {
     seedBrushTrail(430, 252, 946, 246);
     burstIce(992, 242, 42);
     for (const p of state.particles) p.alpha = 0.95;
+    state.commentary = 'BOOM — shot stone is gone and the shooter rolls safe!';
     state.banner = { text: 'TAKEOUT!', sub: 'Granite on granite — teal shot stone is on its way out.' };
     state.bannerUntil = Infinity;
   } else if (name === 'score') {
@@ -609,6 +667,7 @@ function setupShotScene(name) {
     state.countingIds = new Map([[a.id, 1], [b.id, 2]]);
     state.phase = 'endBanner';
     seedBrushTrail(600, 258, 980, 244);
+    state.commentary = 'Too close to call — bring out the measure!';
     state.banner = { text: 'CRIMSON SCORES 2', sub: 'End 4 done. Score 5–2 · hammer to Teal.' };
     state.bannerUntil = Infinity;
     state.totals = [5, 2];
@@ -630,6 +689,8 @@ function setupShotScene(name) {
     state.slidingStone = sliding;
     state.sweeping = true;
     seedBrushTrail(360, 268, 814, 262);
+    state.commentary = 'SWEEP! HARD! The line is straightening past the guard!';
+    state.replayPath = [{x:180,y:246},{x:360,y:262},{x:560,y:268},{x:720,y:264},{x:842,y:260}];
     state.banner = { text: 'SWEEP! HARD!', sub: 'End 4 · Crimson has the hammer · Teal lying 1' };
     state.bannerUntil = Infinity;
   }

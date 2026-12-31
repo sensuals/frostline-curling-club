@@ -12,13 +12,13 @@ export const SHEET = {
   farHogX: 806,
   teeX: 1012,
   backLineX: 1136,
-  stoneRadius: 15,
+  stoneRadius: 17,
   // House rings, outside in: 12-foot, 8-foot, 4-foot, button.
   rings: [
-    { radius: 110, name: '12-FOOT' },
-    { radius: 74, name: '8-FOOT' },
-    { radius: 38, name: '4-FOOT' },
-    { radius: 13, name: 'BUTTON' },
+    { radius: 118, name: '12-FOOT' },
+    { radius: 80, name: '8-FOOT' },
+    { radius: 42, name: '4-FOOT' },
+    { radius: 14, name: 'BUTTON' },
   ],
 };
 
@@ -44,6 +44,8 @@ export const PHYSICS = {
   sweptCurlFactor: 0.45, // sweeping also straightens the line
   restitution: 0.93,     // granite on granite keeps almost all its pace
   stopSpeed: 4,
+  iceFactor: 1.0,       // set per end: fast ice < 1, heavy ice > 1
+  curlFactor: 1.0,
   minWeight: 175,
   maxWeight: 565,
 };

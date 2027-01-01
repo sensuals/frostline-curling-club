@@ -13,7 +13,7 @@ import {
   drawDeliverer, drawAimPreview, drawIceSpray, drawScoreboard,
   drawControlBar, drawWeightMeter, drawBanner, drawHelpOverlay, drawShotClock,
   drawCrowd, drawHouseZoom, drawMeasure, drawTourStandings,
-  drawCommentaryTicker, drawRivalBadge, drawReplayGhost,
+  drawCommentaryTicker, drawRivalBadge, drawReplayGhost, drawSkipThought,
 } from './render.js';
 import {
   makeTourState, currentRival, tourStandings, recordTourResult, iceForEnd,
@@ -552,6 +552,9 @@ function draw() {
   if (state.phase === 'aim' || state.phase === 'endBanner') {
     drawHouseZoom(ctx, state.stones, state.countingIds);
   }
+  if (shotMode === 'aim' || state.phase === 'aiAim') {
+    drawSkipThought(ctx, currentRival(state.tour), 214, 'draw to the four-foot.');
+  }
   drawCommentaryTicker(ctx, state.commentary);
   drawShotClock(ctx, view);
   drawScoreboard(ctx, view);
@@ -624,33 +627,33 @@ function setupShotScene(name) {
   if (name === 'aim') {
     state.turn = 0;
     state.thrown = [3, 4];
-    placeStone(1, 1018, 238, 0.4);          // teal lying shot
-    placeStone(0, 968, 292, -0.7);          // crimson in the 8-foot
-    placeStone(1, 884, 226, 1.1);           // teal centre guard
-    placeStone(0, 1058, 286, 0.2);
-    placeStone(1, 952, 196, -0.3);
+    placeStone(1, 1018, 352, 0.4);          // teal lying shot
+    placeStone(0, 968, 425, -0.7);          // crimson in the 8-foot
+    placeStone(1, 884, 336, 1.1);           // teal centre guard
+    placeStone(0, 1058, 417, 0.2);
+    placeStone(1, 952, 295, -0.3);
     state.phase = 'aim';
-    state.aimAngle = Math.atan2(-58, SHEET.teeX - SHEET.hackX);
+    state.aimAngle = Math.atan2(-78, SHEET.teeX - SHEET.hackX);
     state.weight = 318;
     state.curl = 1;
     state.preset = 'draw';
-    seedBrushTrail(560, 262, 838, 240);
+    seedBrushTrail(560, 384, 838, 355);
     state.banner = null;
     state.commentary = 'Draw called to the button — Marta lying one, hammer in hand.';
   } else if (name === 'takeout') {
     state.turn = 0;
     state.thrown = [5, 6];
-    placeStone(1, 1006, 240, 0.3);
-    placeStone(0, 978, 244, -0.5);          // shooter making contact
-    placeStone(0, 964, 300, 0.9);
-    placeStone(1, 1064, 272, -1.2);
-    placeStone(0, 890, 214, 0.6);           // crimson guard
-    placeStone(1, 930, 318, 0.1);
+    placeStone(1, 1006, 355, 0.3);
+    placeStone(0, 978, 360, -0.5);          // shooter making contact
+    placeStone(0, 964, 436, 0.9);
+    placeStone(1, 1064, 398, -1.2);
+    placeStone(0, 890, 320, 0.6);           // crimson guard
+    placeStone(1, 930, 460, 0.1);
     state.phase = 'sliding';
     state.slidingStone = state.stones[1];
     state.sweeping = true;
-    seedBrushTrail(430, 252, 946, 246);
-    burstIce(992, 242, 42);
+    seedBrushTrail(430, 371, 946, 363);
+    burstIce(992, 357, 42);
     for (const p of state.particles) p.alpha = 0.95;
     state.commentary = 'BOOM — shot stone is gone and the shooter rolls safe!';
     state.banner = { text: 'TAKEOUT!', sub: 'Granite on granite — teal shot stone is on its way out.' };
@@ -658,15 +661,15 @@ function setupShotScene(name) {
   } else if (name === 'score') {
     state.turn = 0;
     state.thrown = [8, 8];
-    const a = placeStone(0, 1004, 236, 0.4);
-    const b = placeStone(0, 1032, 268, -0.8);
-    placeStone(1, 962, 282, 1.0);
-    placeStone(1, 1078, 214, -0.2);
-    placeStone(0, 884, 232, 0.7);
-    placeStone(1, 922, 188, 0.3);
+    const a = placeStone(0, 1004, 349, 0.4);
+    const b = placeStone(0, 1032, 392, -0.8);
+    placeStone(1, 962, 411, 1.0);
+    placeStone(1, 1078, 320, -0.2);
+    placeStone(0, 884, 344, 0.7);
+    placeStone(1, 922, 284, 0.3);
     state.countingIds = new Map([[a.id, 1], [b.id, 2]]);
     state.phase = 'endBanner';
-    seedBrushTrail(600, 258, 980, 244);
+    seedBrushTrail(600, 379, 980, 360);
     state.commentary = 'Too close to call — bring out the measure!';
     state.banner = { text: 'CRIMSON SCORES 2', sub: 'End 4 done. Score 5–2 · hammer to Teal.' };
     state.bannerUntil = Infinity;
@@ -678,19 +681,19 @@ function setupShotScene(name) {
     // cover: sweeping a draw into a crowded house, end 4, hammer Crimson.
     state.turn = 0;
     state.thrown = [4, 5];
-    placeStone(1, 1022, 232, 0.5);          // teal shot stone
-    placeStone(0, 972, 288, -0.6);
-    placeStone(1, 888, 220, 1.2);           // teal guard
-    placeStone(0, 1056, 290, 0.15);
-    placeStone(1, 958, 190, -0.4);
-    placeStone(0, 920, 316, 0.8);
-    const sliding = placeStone(0, 842, 260, 0.9);
+    placeStone(1, 1022, 344, 0.5);          // teal shot stone
+    placeStone(0, 972, 419, -0.6);
+    placeStone(1, 888, 328, 1.2);           // teal guard
+    placeStone(0, 1056, 422, 0.15);
+    placeStone(1, 958, 287, -0.4);
+    placeStone(0, 920, 457, 0.8);
+    const sliding = placeStone(0, 842, 382, 0.9);
     state.phase = 'sliding';
     state.slidingStone = sliding;
     state.sweeping = true;
-    seedBrushTrail(360, 268, 814, 262);
+    seedBrushTrail(360, 392, 814, 384);
     state.commentary = 'SWEEP! HARD! The line is straightening past the guard!';
-    state.replayPath = [{x:180,y:246},{x:360,y:262},{x:560,y:268},{x:720,y:264},{x:842,y:260}];
+    state.replayPath = [{x:180,y:363},{x:360,y:384},{x:560,y:392},{x:720,y:387},{x:842,y:382}];
     state.banner = { text: 'SWEEP! HARD!', sub: 'End 4 · Crimson has the hammer · Teal lying 1' };
     state.bannerUntil = Infinity;
   }

@@ -1,24 +1,24 @@
 // Frostline Curling Club — shared sheet geometry, teams and shot presets.
 // The sheet is drawn from above, hack on the left, house on the right,
-// compressed to a 1280x480 logical stage that scales to any desktop window.
+// a 1280x720 logical stage that scales to any desktop window.
 
-export const STAGE = { width: 1280, height: 480 };
+export const STAGE = { width: 1280, height: 720 };
 
 export const SHEET = {
-  left: 26, right: 1254, top: 66, bottom: 422,
-  centreY: 244,
-  hackX: 118,
-  nearHogX: 318,
-  farHogX: 806,
-  teeX: 1012,
-  backLineX: 1136,
-  stoneRadius: 17,
+  left: 26, right: 1254, top: 118, bottom: 602,
+  centreY: 360,
+  hackX: 140,
+  nearHogX: 330,
+  farHogX: 780,
+  teeX: 1000,
+  backLineX: 1152,
+  stoneRadius: 22,
   // House rings, outside in: 12-foot, 8-foot, 4-foot, button.
   rings: [
-    { radius: 118, name: '12-FOOT' },
-    { radius: 80, name: '8-FOOT' },
-    { radius: 42, name: '4-FOOT' },
-    { radius: 14, name: 'BUTTON' },
+    { radius: 152, name: '12-FOOT' },
+    { radius: 104, name: '8-FOOT' },
+    { radius: 56, name: '4-FOOT' },
+    { radius: 19, name: 'BUTTON' },
   ],
 };
 
